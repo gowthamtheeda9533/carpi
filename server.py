@@ -285,11 +285,16 @@ def main():
             "", "== EEPROM boot settings ==", await run_text("rpi-eeprom-config"),
             "", "== dash screen service ==", await run_text("systemctl", "is-active", "carpi-screen.service"),
             await run_text("journalctl", "-b", "-u", "carpi-screen", "-n", "25", "--no-pager", "-o", "short-monotonic"),
+            "", "== screen service wait chain ==", await run_text("systemd-analyze", "critical-chain", "carpi-screen.service"),
+            await run_text("journalctl", "-b", "-u", "user@1000", "-n", "12", "--no-pager", "-o", "short-monotonic"),
             "", "== fast boot ==", "on" if (HERE / ".fastboot").exists() else "off",
         ]
         return web.Response(text="\n".join(parts), headers={"Cache-Control": "no-store"})
 
     app.router.add_get("/boot", boot_report)
+    async def ping(request):
+        return web.Response(text="ok")
+    app.router.add_get("/boot-ping", ping)
     app.router.add_get("/", page("phone.html"))
     app.router.add_get("/cluster", page("cluster.html"))
     app.router.add_static("/static", WEB)
