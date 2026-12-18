@@ -1,5 +1,6 @@
 #!/bin/bash
 # Fast-boot mode: runs the cluster straight from the console login, no desktop.
+for i in $(seq 50); do ls /dev/dri/card* >/dev/null 2>&1 && break; sleep 0.1; done   # graphics ready
 cut -d' ' -f1 /proc/uptime > /tmp/carpi-launch-uptime   # for the boot report
 if [ "$(cat "$HOME/carpi/.browser" 2>/dev/null)" = cog ] && command -v cog >/dev/null; then
   # light WebKit browser: opens much faster than Chromium on a Pi 4

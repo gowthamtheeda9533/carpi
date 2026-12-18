@@ -25,7 +25,39 @@ PROF
 fi
 
 say "3/5 Booting to the cluster instead of the desktop"
-sudo raspi-config nonint do_boot_behaviour B2     # console, logged in automatically
+sudo raspi-config nonint do_boot_behaviour B2     # console mode
+rm -f "$APP/.browser"                              # Chromium: cog was only 20 fps
+# start the dash screen straight from systemd, ~5 s earlier than waiting for a login
+sudo tee /etc/systemd/system/carpi-screen.service >/dev/null <<UNIT
+[Unit]
+Description=CarPi dash screen (cluster, full screen)
+Wants=systemd-logind.service
+After=systemd-logind.service dbus.service
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+ConditionPathExists=$APP/.fastboot
+[Service]
+User=$USER
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+ExecStart=$APP/pi/cage.sh
+Restart=always
+RestartSec=1
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemctl daemon-reload
+sudo systemctl disable getty@tty1.service >/dev/null 2>&1 || true
+sudo systemctl enable carpi-screen.service >/dev/null
 
 say "4/5 Turning off services the car doesn't need at startup"
 for s in NetworkManager-wait-online.service ModemManager.service cups.service cups-browsed.service \
@@ -70,6 +102,8 @@ sudo tee /usr/local/bin/carpi-desktop >/dev/null <<CMDS
 #!/bin/bash
 # carpi-desktop: go back to the normal Pi desktop on boot (undo fast boot)
 rm -f $APP/.fastboot
+sudo systemctl disable carpi-screen.service
+sudo systemctl enable getty@tty1.service
 sudo raspi-config nonint do_boot_behaviour B4
 echo "Desktop mode is back. Restarting..."; sleep 2; sudo reboot
 CMDS
@@ -78,6 +112,8 @@ sudo tee /usr/local/bin/carpi-fastboot-on >/dev/null <<CMDS
 # carpi-fastboot-on: boot straight into the cluster again
 touch $APP/.fastboot
 sudo raspi-config nonint do_boot_behaviour B2
+sudo systemctl disable getty@tty1.service
+sudo systemctl enable carpi-screen.service
 echo "Fast boot is on. Restarting..."; sleep 2; sudo reboot
 CMDS
 sudo chmod +x /usr/local/bin/carpi-desktop /usr/local/bin/carpi-fastboot-on
