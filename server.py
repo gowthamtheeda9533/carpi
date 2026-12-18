@@ -37,6 +37,23 @@ DEFAULTS = {
 }
 
 
+def read_uptime():
+    try:
+        return float(open("/proc/uptime").read().split()[0])
+    except Exception:
+        return None
+
+
+async def run_text(*cmd):
+    try:
+        p = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
+                                                 stderr=asyncio.subprocess.STDOUT)
+        out, _ = await asyncio.wait_for(p.communicate(), 20)
+        return out.decode(errors="replace").strip()
+    except Exception as e:
+        return f"({' '.join(cmd)} failed: {e})"
+
+
 def load_settings():
     s = dict(DEFAULTS)
     try:
@@ -66,6 +83,8 @@ class App:
         self.last_pedal = 0.0
         self.low_throttle_since = None
         self.poller = None
+        self.first_cluster_uptime = None
+        self.server_start_uptime = read_uptime()
 
     # ---------------------------------------------------------------- derive
     def publish(self, pid, value, dt):
@@ -164,6 +183,8 @@ class App:
         ws = web.WebSocketResponse(heartbeat=10)
         await ws.prepare(request)
         role = request.query.get("role", "phone")
+        if role == "cluster" and not self.first_cluster_uptime:
+            self.first_cluster_uptime = read_uptime()
         (self.clusters if role == "cluster" else self.phones).add(ws)
         await ws.send_str(self.settings_msg())
         try:
@@ -226,6 +247,24 @@ def main():
             return resp
         return handler
 
+    async def boot_report(request):
+        f = lambda v: f"{v:.1f} s" if v else "not yet"
+        parts = [
+            "CarPi boot report",
+            f"Linux running -> CarPi server started: {f(a.server_start_uptime)}",
+            f"Linux running -> dash screen showing cluster: {f(a.first_cluster_uptime)}",
+            "(add about 5-8 s for the Pi's own start before Linux)",
+            "", "== systemd-analyze ==", await run_text("systemd-analyze"),
+            "", "== slowest services ==", "\n".join((await run_text("systemd-analyze", "blame")).splitlines()[:20]),
+            "", "== critical chain ==", await run_text("systemd-analyze", "critical-chain"),
+            "", "== boot device ==", await run_text("findmnt", "-n", "-o", "SOURCE", "/"),
+            await run_text("cat", "/proc/cmdline"),
+            "", "== EEPROM boot settings ==", await run_text("rpi-eeprom-config"),
+            "", "== fast boot ==", "on" if (HERE / ".fastboot").exists() else "off",
+        ]
+        return web.Response(text="\n".join(parts), headers={"Cache-Control": "no-store"})
+
+    app.router.add_get("/boot", boot_report)
     app.router.add_get("/", page("phone.html"))
     app.router.add_get("/cluster", page("cluster.html"))
     app.router.add_static("/static", WEB)

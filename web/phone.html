@@ -87,6 +87,7 @@ input[type=number]{width:80px;font:inherit;background:#0f1115;color:var(--ink);b
   <div class="row note" id="clu">…</div>
   <div class="row"><span class="note" style="flex:1">Speed-limit sign</span><input id="lim" type="number" min="5" max="85" step="5"></div>
   <div class="row"><label class="sl"><span>OBD query (sim)</span><input id="qms" type="range" min="40" max="250" step="10"></label><span class="note" id="qmsv"></span></div>
+  <div class="row"><a href="/boot" style="flex:1;text-align:center;color:#ff8a7a;font-weight:600;padding:10px;border:1px solid #343944;border-radius:12px;text-decoration:none">Boot report (what makes startup slow)</a></div>
   <div class="row"><button id="pwrOff" style="flex:1">Power off Pi</button><button id="pwrRe" style="flex:1">Restart Pi</button></div>
   <p class="note">Power off before cutting power to the Pi. Wait until the Pi's green light stops blinking.</p>
   <p class="note">The phone pedal drives a simulated Solara. The Pi asks it for one value at a time with the same timing as the real OBD adapter (about 120 ms each on this car), so the cluster responds exactly like it will in the car. Switch to "Real car" once the adapter is plugged in.</p>
