@@ -44,6 +44,13 @@ def read_uptime():
         return None
 
 
+def launch_uptime():
+    try:
+        return float(open("/tmp/carpi-launch-uptime").read().split()[0])
+    except Exception:
+        return None
+
+
 async def run_text(*cmd):
     try:
         p = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
@@ -252,7 +259,10 @@ def main():
         parts = [
             "CarPi boot report",
             f"Linux running -> CarPi server started: {f(a.server_start_uptime)}",
+            f"Linux running -> screen program launched: {f(launch_uptime())}",
             f"Linux running -> dash screen showing cluster: {f(a.first_cluster_uptime)}",
+            f"Screen browser: {(HERE / '.browser').read_text().strip() if (HERE / '.browser').exists() else 'chromium'}",
+            f"Dash screen speed: {a.cluster_info.get('fps', '?')} fps",
             "(add about 5-8 s for the Pi's own start before Linux)",
             "", "== systemd-analyze ==", await run_text("systemd-analyze"),
             "", "== slowest services ==", "\n".join((await run_text("systemd-analyze", "blame")).splitlines()[:20]),

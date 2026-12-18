@@ -4,3 +4,4 @@ venv/
 .fastboot
 __pycache__/
 *.pyc
+.browser
