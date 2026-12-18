@@ -1,0 +1,73 @@
+#!/bin/bash
+# CarPi fast boot: boots straight into the cluster (no desktop), turns off slow boot services.
+# Run:  bash ~/carpi/fastboot.sh        Undo any time with:  carpi-desktop
+set -e
+APP="$HOME/carpi"; USER="${USER:-$(whoami)}"
+G='\033[1;32m'; R='\033[1;31m'; N='\033[0m'
+say(){ echo -e "${G}==> $*${N}"; }
+if [ "$(id -u)" = 0 ]; then echo -e "${R}Run this as your normal user (no sudo in front).${N}"; exit 1; fi
+if [ ! -f "$APP/server.py" ]; then echo -e "${R}Install CarPi first.${N}"; exit 1; fi
+say "1/5 Installing the small screen launcher (cage)"
+sudo apt-get install -y cage
+
+say "2/5 Adding the fast launcher"
+chmod +x "$APP/pi/cage.sh" "$APP/pi/kiosk.sh"
+sudo systemctl restart carpi.service || true
+touch "$APP/.fastboot"
+if ! grep -q carpi-fastboot "$HOME/.bash_profile" 2>/dev/null; then
+[ -f "$HOME/.bash_profile" ] || echo '[ -f "$HOME/.profile" ] && . "$HOME/.profile"' > "$HOME/.bash_profile"
+cat >> "$HOME/.bash_profile" <<'PROF'
+# carpi-fastboot: open the cluster when the Pi logs in on the screen
+if [ -f "$HOME/carpi/.fastboot" ] && [ -z "$WAYLAND_DISPLAY$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then
+  exec "$HOME/carpi/pi/cage.sh"
+fi
+PROF
+fi
+
+say "3/5 Booting to the cluster instead of the desktop"
+sudo raspi-config nonint do_boot_behaviour B2     # console, logged in automatically
+
+say "4/5 Turning off services the car doesn't need at startup"
+for s in NetworkManager-wait-online.service ModemManager.service cups.service cups-browsed.service \
+         rpi-eeprom-update.service triggerhappy.service apt-daily.timer apt-daily-upgrade.timer \
+         man-db.timer e2scrub_reap.service e2scrub_all.timer \
+         cloud-init-main.service cloud-init-local.service cloud-init-network.service cloud-init.service \
+         cloud-config.service cloud-final.service; do
+  sudo systemctl disable "$s" >/dev/null 2>&1 && echo "   off: $s" || true
+done
+[ -d /etc/cloud ] && sudo touch /etc/cloud/cloud-init.disabled || true
+
+say "5/5 Quieter, quicker start-up screen"
+CFG=/boot/firmware/config.txt; [ -f $CFG ] || CFG=/boot/config.txt
+CMD=/boot/firmware/cmdline.txt; [ -f $CMD ] || CMD=/boot/cmdline.txt
+if ! grep -q "carpi-fastboot" $CFG; then
+  sudo cp $CFG $CFG.carpi-backup
+  printf '\n[all]\n# carpi-fastboot\ndisable_splash=1\nboot_delay=0\n' | sudo tee -a $CFG >/dev/null
+fi
+if ! grep -q "loglevel=3" $CMD; then
+  sudo cp $CMD $CMD.carpi-backup
+  sudo sed -i '1 s/$/ quiet loglevel=3 logo.nologo/' $CMD
+fi
+
+sudo tee /usr/local/bin/carpi-desktop >/dev/null <<CMDS
+#!/bin/bash
+# carpi-desktop: go back to the normal Pi desktop on boot (undo fast boot)
+rm -f $APP/.fastboot
+sudo raspi-config nonint do_boot_behaviour B4
+echo "Desktop mode is back. Restarting..."; sleep 2; sudo reboot
+CMDS
+sudo tee /usr/local/bin/carpi-fastboot-on >/dev/null <<CMDS
+#!/bin/bash
+# carpi-fastboot-on: boot straight into the cluster again
+touch $APP/.fastboot
+sudo raspi-config nonint do_boot_behaviour B2
+echo "Fast boot is on. Restarting..."; sleep 2; sudo reboot
+CMDS
+sudo chmod +x /usr/local/bin/carpi-desktop /usr/local/bin/carpi-fastboot-on
+
+echo
+echo -e "${G}Fast boot is set up. Restarting in 5 seconds...${N}"
+echo "  To get the desktop back later: press Ctrl+Alt+F2, log in, type:  carpi-desktop"
+sleep 5
+sudo reboot
+exit 0

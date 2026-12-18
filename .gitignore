@@ -1,0 +1,6 @@
+settings.json
+settings.tmp
+venv/
+.fastboot
+__pycache__/
+*.pyc

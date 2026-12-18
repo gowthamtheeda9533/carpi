@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CarPi">
+<meta name="theme-color" content="#0b0c0f">
+<title>CarPi remote</title>
+<style>
+@font-face{font-family:"Inter Tight";font-weight:300;src:url(/static/fonts/InterTight-300.ttf)}
+@font-face{font-family:"Inter Tight";font-weight:500;src:url(/static/fonts/InterTight-500.ttf)}
+@font-face{font-family:"Inter Tight";font-weight:600;src:url(/static/fonts/InterTight-600.ttf)}
+:root{color-scheme:dark;--bg:#0b0c0f;--card:#14161b;--ink:#eef0f3;--mute:#9aa1ab;--red:#ff3b2f;--line:#262a31}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Inter Tight",system-ui,-apple-system,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));min-height:100dvh;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;gap:10px}
+header b{font-weight:600;font-size:18px}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.ok{background:#4cd964}.dot.bad{background:#ff9f0a}
+.badge{margin-left:auto;font-size:12px;font-weight:600;letter-spacing:.06em;padding:4px 9px;border-radius:99px;background:#22262d;color:var(--mute)}
+.badge.sim{background:#3a1512;color:#ff8a7a}.badge.obd{background:#10301a;color:#7be38f}
+.live{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.live div{display:flex;flex-direction:column}
+.live small{color:var(--mute);font-size:12px}
+.live span{font-size:28px;font-weight:300;line-height:1.1;font-variant-numeric:tabular-nums}
+.live .big{font-size:40px}
+.note{font-size:12px;color:#7d848e}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;flex:1;border:1px solid #343944;border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0}
+button{font:600 15px "Inter Tight",system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #343944;background:#181b21;color:var(--ink)}
+button.on{background:var(--red);border-color:var(--red);color:#fff}
+button.green.on{background:#2f9e44;border-color:#2f9e44}
+label.sl{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px;flex:1 1 100%}
+label.sl span{width:84px}
+input[type=range]{flex:1;accent-color:var(--red);height:36px}
+.pedals{display:grid;grid-template-columns:1fr 1.25fr;gap:12px;flex:1;min-height:250px}
+.pedal{position:relative;border-radius:20px;overflow:hidden;touch-action:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:18px;font-weight:600;font-size:18px;letter-spacing:.04em;border:2px solid}
+.pedal i{position:absolute;left:0;right:0;bottom:0;height:0%;transition:none}
+.pedal em{position:relative;font-style:normal;text-align:center}
+.pedal em small{display:block;font-weight:300;font-size:12px;opacity:.8;letter-spacing:0}
+#brake{background:#16181d;border-color:#3c414b;color:#d6dae0}
+#brake i{background:linear-gradient(#6b7380,#3d434d)}
+#gas{background:linear-gradient(#2a1513,#170b0a);border-color:#7a2a22;color:#ffb4a8;
+ background-image:repeating-linear-gradient(0deg,transparent 0 22px,rgba(255,120,90,.07) 22px 24px),linear-gradient(#2a1513,#170b0a)}
+#gas i{background:linear-gradient(#ffb08a,#ff3b24 45%,#b8101b)}
+#gas.dis,#brake.dis{opacity:.35}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 12px}
+summary{color:var(--mute);font-size:14px;padding:6px 0}
+details .row{margin:8px 0}
+input[type=number]{width:80px;font:inherit;background:#0f1115;color:var(--ink);border:1px solid #343944;border-radius:10px;padding:8px}
+@media (orientation:landscape) and (min-width:640px){
+ body{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;align-items:start}
+ header,.live{grid-column:1}.ctl{grid-column:1}
+ .pedals{grid-column:2;grid-row:1/4;height:calc(100dvh - 24px)}
+}
+.ctl{display:flex;flex-direction:column;gap:10px}
+</style>
+</head>
+<body>
+<header><span class="dot" id="dot"></span><b>CarPi F2</b><span class="badge" id="src">…</span></header>
+<div class="live">
+ <div><small>Speed</small><span class="big" id="vSpeed">0</span></div>
+ <div><small>RPM</small><span id="vRpm">0</span></div>
+ <div><small>Gear</small><span id="vGear">–</span></div>
+</div>
+<div class="ctl">
+ <div class="seg" role="group" aria-label="Drive mode"><button data-mode="comfort">Comfort</button><button data-mode="sport">Sport</button><button data-mode="auto">Auto</button></div>
+ <div class="row">
+  <button id="cruise" class="green" style="flex:1">Cruise control</button>
+  <button id="hwy" class="green" style="flex:1">Highway view</button>
+  <button id="snd" class="green" style="flex:1">Sound</button>
+ </div>
+ <div class="seg" role="group" aria-label="Highway car"><button data-car="gt">GT</button><button data-car="roadster">Roadster</button><button data-car="track">Track</button></div>
+ <label class="sl"><span>Volume</span><input id="vol" type="range" min="0" max="100"></label>
+ <label class="sl"><span>Brightness</span><input id="bri" type="range" min="15" max="100"></label>
+ <details>
+  <summary>Car data &amp; screen info</summary>
+  <div class="row"><span class="note" style="flex:1">Data source</span>
+   <div class="seg" style="flex:2"><button data-src="sim">Phone pedal</button><button data-src="obd">Real car (OBD)</button></div></div>
+  <div class="row note" id="stat">…</div>
+  <div class="row note" id="rates">…</div>
+  <div class="row note" id="clu">…</div>
+  <div class="row"><span class="note" style="flex:1">Speed-limit sign</span><input id="lim" type="number" min="5" max="85" step="5"></div>
+  <div class="row"><label class="sl"><span>OBD query (sim)</span><input id="qms" type="range" min="40" max="250" step="10"></label><span class="note" id="qmsv"></span></div>
+  <div class="row"><button id="pwrOff" style="flex:1">Power off Pi</button><button id="pwrRe" style="flex:1">Restart Pi</button></div>
+  <p class="note">Power off before cutting power to the Pi. Wait until the Pi's green light stops blinking.</p>
+  <p class="note">The phone pedal drives a simulated Solara. The Pi asks it for one value at a time with the same timing as the real OBD adapter (about 120 ms each on this car), so the cluster responds exactly like it will in the car. Switch to "Real car" once the adapter is plugged in.</p>
+ </details>
+</div>
+<div class="pedals">
+ <div class="pedal" id="brake"><i></i><em>BRAKE<small>hold</small></em></div>
+ <div class="pedal" id="gas"><i></i><em>GAS<small>press higher = more</small></em></div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+let ws, st = {}, gas = 0, brake = 0, lastSend = 0, source = 'sim';
+function send(m){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+function set(k, v){ send({t:'set', [k]: v}); }
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://') + location.host + '/ws?role=phone');
+  ws.onopen = () => $('dot').className = 'dot ok';
+  ws.onclose = () => { $('dot').className = 'dot bad'; setTimeout(connect, 1000); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'settings') applySettings(m); else if (m.t === 'status') applyStatus(m); };
+}
+function applySettings(m){
+  st = m; source = m.source;
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m.mode));
+  document.querySelectorAll('[data-car]').forEach(b => b.classList.toggle('on', b.dataset.car === m.car));
+  document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === m.source));
+  $('snd').classList.toggle('on', !!m.sound); $('hwy').classList.toggle('on', m.highway !== false);
+  if (document.activeElement !== $('vol')) $('vol').value = m.volume;
+  if (document.activeElement !== $('bri')) $('bri').value = m.brightness;
+  if (document.activeElement !== $('lim')) $('lim').value = m.speed_limit;
+  $('qms').value = m.obd_query_ms; $('qmsv').textContent = m.obd_query_ms + ' ms';
+  $('src').textContent = m.source === 'sim' ? 'SIMULATOR' : 'REAL CAR';
+  $('src').className = 'badge ' + m.source;
+  ['gas','brake'].forEach(id => $(id).classList.toggle('dis', m.source !== 'sim'));
+  $('cruise').disabled = m.source !== 'sim';
+}
+function applyStatus(m){
+  $('vSpeed').textContent = Math.round(m.speed);
+  $('vRpm').textContent = Math.round(m.rpm / 10) * 10;
+  $('vGear').textContent = (m.sport ? 'S' : 'D') + (m.speed > 3 ? m.gear : '');
+  $('cruise').classList.toggle('on', !!m.cruise_on);
+  $('stat').textContent = 'Status: ' + m.status;
+  const hz = m.hz || {};
+  $('rates').textContent = `Updates per second: RPM ${hz.RPM||0}, speed ${hz.SPEED||0}, throttle ${hz.THROTTLE_POS||0} · each query ${m.query_ms} ms`;
+  const c = m.cluster || {};
+  $('clu').textContent = m.clusters ? `Dash screen: ${c.w||'?'} × ${c.h||'?'} px, ${c.fps||0} fps` : 'Dash screen: not connected';
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set('mode', b.dataset.mode));
+document.querySelectorAll('[data-car]').forEach(b => b.onclick = () => set('car', b.dataset.car));
+document.querySelectorAll('[data-src]').forEach(b => b.onclick = () => set('source', b.dataset.src));
+$('snd').onclick = () => set('sound', !st.sound);
+$('hwy').onclick = () => set('highway', st.highway === false);
+$('cruise').onclick = () => send({t:'cruise', on: !$('cruise').classList.contains('on')});
+$('vol').oninput = () => set('volume', +$('vol').value);
+$('bri').oninput = () => set('brightness', +$('bri').value);
+$('lim').onchange = () => set('speed_limit', +$('lim').value);
+$('pwrOff').onclick = () => { if (confirm('Power off the Pi now?')) send({t:'power'}); };
+$('pwrRe').onclick = () => { if (confirm('Restart the Pi now?')) send({t:'power', restart:true}); };
+$('qms').oninput = () => set('obd_query_ms', +$('qms').value);
+
+// pedals: where your finger is sets how far the pedal is pressed (top = floored)
+function pedal(id, setter){
+  const el = $(id), fill = el.querySelector('i'), ids = new Set();
+  const amount = e => { const r = el.getBoundingClientRect(); return Math.max(.12, Math.min(1, (r.bottom - e.clientY) / r.height * 1.15)); };
+  const upd = (v, now) => { fill.style.height = (v * 100).toFixed(0) + '%'; setter(v); pump(!!now); };
+  el.addEventListener('pointerdown', e => { if (source !== 'sim') return; e.preventDefault(); ids.add(e.pointerId); el.setPointerCapture(e.pointerId); if (navigator.vibrate) navigator.vibrate(8); upd(amount(e), true); });
+  el.addEventListener('pointermove', e => { if (ids.has(e.pointerId)) upd(amount(e)); });
+  const end = e => { if (!ids.delete(e.pointerId)) return; if (!ids.size) upd(0, true); };
+  ['pointerup','pointercancel','lostpointercapture'].forEach(n => el.addEventListener(n, end));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+pedal('gas', v => gas = v);
+pedal('brake', v => brake = v);
+function pump(force){
+  const now = performance.now();
+  if (force || now - lastSend > 90){ send({t:'pedal', gas, brake}); lastSend = now; }
+}
+// keep telling the Pi while a pedal is held (it lets go by itself if the phone goes quiet)
+setInterval(() => { if (gas > 0 || brake > 0) pump(false); }, 100);
+document.addEventListener('visibilitychange', () => { if (document.hidden){ gas = brake = 0; pump(true); } });
+connect();
+})();
+</script>
+</body>
+</html>
