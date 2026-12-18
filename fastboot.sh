@@ -49,6 +49,23 @@ if ! grep -q "loglevel=3" $CMD; then
   sudo sed -i '1 s/$/ quiet loglevel=3 logo.nologo/' $CMD
 fi
 
+# round 2: skip hardware probes and use full CPU speed while starting
+if ! grep -q "carpi-fastboot2" $CFG; then
+  printf '\n[all]\n# carpi-fastboot2\ncamera_auto_detect=0\ninitial_turbo=30\n' | sudo tee -a $CFG >/dev/null
+fi
+sudo sed -i '1 s/ splash plymouth.ignore-serial-consoles//; 1 s/ console=ttyS0,115200//' $CMD
+# Pi's own start-up chip (EEPROM): don't wait for the network-install key or show its screen
+if command -v rpi-eeprom-config >/dev/null; then
+  E=$(mktemp); sudo rpi-eeprom-config > "$E"
+  if ! grep -q "^NET_INSTALL_AT_POWER_ON=0" "$E" || ! grep -q "^DISABLE_HDMI=1" "$E"; then
+    sed -i '/^NET_INSTALL_AT_POWER_ON=/d; /^DISABLE_HDMI=/d' "$E"
+    printf 'NET_INSTALL_AT_POWER_ON=0\nDISABLE_HDMI=1\n' >> "$E"
+    sudo rpi-eeprom-config --apply "$E" >/dev/null 2>&1 && echo "   start-up chip settings updated (applies on restart)" || echo "   (start-up chip unchanged)"
+  fi
+  rm -f "$E"
+fi
+sudo systemctl disable rpi-resize-swap-file.service rp1-test.service >/dev/null 2>&1 || true
+
 sudo tee /usr/local/bin/carpi-desktop >/dev/null <<CMDS
 #!/bin/bash
 # carpi-desktop: go back to the normal Pi desktop on boot (undo fast boot)

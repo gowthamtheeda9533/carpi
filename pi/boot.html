@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CarPi</title>
+<style>html,body{margin:0;height:100%;background:#000;cursor:none;overflow:hidden}
+#b{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) skewX(-20deg);display:flex;gap:10px;opacity:.0;animation:f 1.2s .2s forwards}
+#b i{display:block;width:26px;height:58px}@keyframes f{to{opacity:1}}</style></head>
+<body><div id="b"><i style="background:#e9edf2"></i><i style="background:#b9c3cf"></i><i style="background:#ff3b2f"></i></div>
+<script>
+// Shown the moment the browser opens, while the CarPi server is still starting.
+// As soon as the server answers, switch to the real cluster.
+const URL_ = 'http://localhost:8000/cluster', t0 = Date.now();
+function go(){ location.replace(URL_); }
+function probe(){
+  let done = false;
+  try {
+    const ws = new WebSocket('ws://localhost:8000/ws?role=probe');
+    ws.onopen = () => { done = true; ws.close(); go(); };
+    ws.onerror = () => {};
+  } catch (e) {}
+  setTimeout(() => { if (!done) { if (Date.now() - t0 > 20000) go(); else probe(); } }, 300);
+}
+probe();
+</script></body></html>

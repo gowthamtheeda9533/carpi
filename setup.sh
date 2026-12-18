@@ -21,7 +21,8 @@ say "3/5 Starting the CarPi server on every boot"
 sudo tee /etc/systemd/system/carpi.service >/dev/null <<SVC
 [Unit]
 Description=CarPi cluster server (F2)
-After=network.target
+# start as soon as the disk is ready; it does not need WiFi to show the cluster
+After=local-fs.target
 [Service]
 User=$USER
 WorkingDirectory=$APP
