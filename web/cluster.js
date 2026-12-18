@@ -392,7 +392,7 @@ function loop(now) {
   S.hw += (hwT - S.hw) * Math.min(1, dt * 3);
   // skip drawing when nothing on screen changes (saves the Pi's CPU)
   const sig = [Math.round(S.rpm / 4), Math.round(S.speed * 4), t.gear, S.sport, clockStr, S.connected, (performance.now() - S.lastData > 3000)].join();
-  if (sig !== lastSig || S.sweep > 0 || S.hw > .01 || idleFrames > 30) { draw(dt); lastSig = sig; idleFrames = 0; frames++; } else idleFrames++;
+  if (sig !== lastSig || S.sweep > 0 || S.hw > .01 || idleFrames > 30) { draw(dt); lastSig = sig; idleFrames = 0; frames++; if (!window._fd && S.connected) { window._fd = 1; send({t: 'mark', m: 'first cluster frame drawn'}); } } else idleFrames++;
   audioTick(dt);
   if (now - fpsT > 2000) { send({t: 'fps', fps: Math.round(ticks * 1000 / (now - fpsT)), drawn: Math.round(frames * 1000 / (now - fpsT)), w: L.pw, h: L.ph}); frames = 0; ticks = 0; fpsT = now; }
   requestAnimationFrame(loop);
@@ -452,7 +452,7 @@ function onData(m) {
 window.CarPiFeed = window.CarPiFeed || function (handler) {
   function connect() {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?role=cluster');
-    ws.onopen = () => { S.connected = true; };
+    ws.onopen = () => { S.connected = true; if (!window._mk) { window._mk = 1; ws.send(JSON.stringify({t:'mark', m:'cluster page built (' + Math.round(performance.now()) + ' ms after page load)'})); } };
     ws.onmessage = e => { try { handler(JSON.parse(e.data)); } catch (err) {} };
     ws.onclose = () => { S.connected = false; setTimeout(connect, 1000); };
   }

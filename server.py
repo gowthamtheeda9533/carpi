@@ -93,6 +93,11 @@ class App:
         self.poller = None
         self.first_cluster_uptime = None
         self.server_start_uptime = read_uptime()
+        self.marks = {}
+
+    def mark(self, name):
+        if name not in self.marks and len(self.marks) < 20:
+            self.marks[name] = read_uptime()
 
     # ---------------------------------------------------------------- derive
     def publish(self, pid, value, dt):
@@ -191,6 +196,7 @@ class App:
         ws = web.WebSocketResponse(heartbeat=10)
         await ws.prepare(request)
         role = request.query.get("role", "phone")
+        self.mark(role + " connected")
         if role == "cluster" and not self.first_cluster_uptime:
             self.first_cluster_uptime = read_uptime()
         (self.clusters if role == "cluster" else self.phones).add(ws)
@@ -235,6 +241,8 @@ class App:
             # safe power-off / restart from the phone (Pi OS lets the main user sudo)
             cmd = ["sudo", "-n", "/sbin/shutdown", "-r" if msg.get("restart") else "-h", "now"]
             await asyncio.create_subprocess_exec(*cmd)
+        elif t == "mark" and role == "cluster":
+            self.mark(str(msg.get("m", ""))[:60])
         elif t == "fps" and role == "cluster":
             self.cluster_info = {k: msg.get(k) for k in ("fps", "drawn", "w", "h")}
 
@@ -250,6 +258,7 @@ def main():
 
     def page(name):
         async def handler(request):
+            a.mark("page " + name + " requested")
             resp = web.FileResponse(WEB / name)
             resp.headers["Cache-Control"] = "no-store"
             return resp
@@ -263,8 +272,11 @@ def main():
             f"Linux running -> screen program launched: {launch_text()}",
             f"Linux running -> dash screen showing cluster: {f(a.first_cluster_uptime)}",
             f"Screen browser: {(HERE / '.browser').read_text().strip() if (HERE / '.browser').exists() else 'chromium'}",
-            f"Dash screen speed: {a.cluster_info.get('fps', '?')} fps possible, {a.cluster_info.get('drawn', '?')} fps drawn (it only redraws when something moves)",
+            f"Dash screen speed: {a.cluster_info.get('fps', '?')} fps possible, {a.cluster_info.get('drawn', '?')} fps drawn (measure while pressing the gas; when idle it only redraws when something moves)",
             "(add about 5-8 s for the Pi's own start before Linux)",
+            "", "== screen start steps (seconds after Linux started) ==",
+            (open("/tmp/carpi-screen-steps").read().strip() if os.path.exists("/tmp/carpi-screen-steps") else ""),
+            "\n".join(f"{v:5.1f}  {k}" for k, v in sorted(a.marks.items(), key=lambda kv: kv[1])),
             "", "== systemd-analyze ==", await run_text("systemd-analyze"),
             "", "== slowest services ==", "\n".join((await run_text("systemd-analyze", "blame")).splitlines()[:20]),
             "", "== critical chain ==", await run_text("systemd-analyze", "critical-chain"),
