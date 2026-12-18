@@ -88,7 +88,7 @@ class App:
         self.query_ms = 0.0
         self.cluster_info = {}
         self.last_pedal = 0.0
-        self.low_throttle_since = None
+        self.speed_hist = []
         self.poller = None
         self.first_cluster_uptime = None
         self.server_start_uptime = read_uptime()
@@ -123,19 +123,19 @@ class App:
         else:
             d["sport"] = d["rpm"] > 4000 or (d["sport"] and d["rpm"] > 3500)
 
-        # Highway view: above 45 mph with a light foot (cruising) for 1.2 s
-        # (real throttle sensor reads ~16% closed, ~25-30% when cruising)
-        cruising = d["speed"] > 45 and d["throttle"] < 34
-        if cruising:
-            if self.low_throttle_since is None:
-                self.low_throttle_since = now
+        # Highway view: holding a steady speed above 45 mph for 1.5 s (cruising),
+        # whether by foot or cruise control. Pressing hard or slowing down leaves it.
+        if pid == "SPEED":
+            self.speed_hist.append((now, d["speed"]))
+        self.speed_hist = [(t, v) for t, v in self.speed_hist if now - t < 1.6]
+        vals = [v for _, v in self.speed_hist]
+        steady = (len(vals) >= 3 and now - self.speed_hist[0][0] > 1.2
+                  and max(vals) - min(vals) < 2.5)
+        if d["cruise_view"]:
+            leave = d["speed"] < 40 or d["throttle"] > 50 or (len(vals) >= 2 and abs(vals[-1] - vals[0]) > 4)
+            d["cruise_view"] = not leave and bool(self.settings.get("highway", True))
         else:
-            self.low_throttle_since = None
-            d["cruise_view"] = False
-        if self.low_throttle_since and now - self.low_throttle_since > 1.2:
-            d["cruise_view"] = bool(self.settings.get("highway", True))
-        if d["speed"] < 40:
-            d["cruise_view"] = False
+            d["cruise_view"] = steady and d["speed"] > 45 and d["throttle"] < 45 and bool(self.settings.get("highway", True))
 
         msg = json.dumps({"t": "data", "pid": key, **d})
         for ws in list(self.clusters):
@@ -235,7 +235,7 @@ class App:
             cmd = ["sudo", "-n", "/sbin/shutdown", "-r" if msg.get("restart") else "-h", "now"]
             await asyncio.create_subprocess_exec(*cmd)
         elif t == "fps" and role == "cluster":
-            self.cluster_info = {k: msg.get(k) for k in ("fps", "w", "h")}
+            self.cluster_info = {k: msg.get(k) for k in ("fps", "drawn", "w", "h")}
 
     async def on_startup(self, app):
         await self.start_poller()
@@ -262,7 +262,7 @@ def main():
             f"Linux running -> screen program launched: {f(launch_uptime())}",
             f"Linux running -> dash screen showing cluster: {f(a.first_cluster_uptime)}",
             f"Screen browser: {(HERE / '.browser').read_text().strip() if (HERE / '.browser').exists() else 'chromium'}",
-            f"Dash screen speed: {a.cluster_info.get('fps', '?')} fps",
+            f"Dash screen speed: {a.cluster_info.get('fps', '?')} fps possible, {a.cluster_info.get('drawn', '?')} fps drawn (it only redraws when something moves)",
             "(add about 5-8 s for the Pi's own start before Linux)",
             "", "== systemd-analyze ==", await run_text("systemd-analyze"),
             "", "== slowest services ==", "\n".join((await run_text("systemd-analyze", "blame")).splitlines()[:20]),

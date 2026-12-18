@@ -377,9 +377,9 @@ function draw(dt) {
 }
 
 // ------------------------------------------------------------------ loop
-let last = performance.now(), frames = 0, fpsT = last, lastSig = '', idleFrames = 0;
+let last = performance.now(), ticks = 0, frames = 0, fpsT = last, lastSig = '', idleFrames = 0;
 function loop(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = Math.min(.05, (now - last) / 1000); last = now; ticks++;
   // smooth the slow OBD samples so the bars glide (same in sim and real car)
   const t = S.tgt;
   S.rpm += (t.rpm - S.rpm) * (1 - Math.exp(-dt / .09));
@@ -394,7 +394,7 @@ function loop(now) {
   const sig = [Math.round(S.rpm / 4), Math.round(S.speed * 4), t.gear, S.sport, clockStr, S.connected, (performance.now() - S.lastData > 3000)].join();
   if (sig !== lastSig || S.sweep > 0 || S.hw > .01 || idleFrames > 30) { draw(dt); lastSig = sig; idleFrames = 0; frames++; } else idleFrames++;
   audioTick(dt);
-  if (now - fpsT > 2000) { send({t: 'fps', fps: Math.round(frames * 1000 / (now - fpsT)), w: L.pw, h: L.ph}); frames = 0; fpsT = now; }
+  if (now - fpsT > 2000) { send({t: 'fps', fps: Math.round(ticks * 1000 / (now - fpsT)), drawn: Math.round(frames * 1000 / (now - fpsT)), w: L.pw, h: L.ph}); frames = 0; ticks = 0; fpsT = now; }
   requestAnimationFrame(loop);
 }
 

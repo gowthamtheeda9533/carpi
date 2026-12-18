@@ -26,7 +26,6 @@ fi
 
 say "3/5 Booting to the cluster instead of the desktop"
 sudo raspi-config nonint do_boot_behaviour B2     # console mode
-rm -f "$APP/.browser"                              # Chromium: cog was only 20 fps
 # start the dash screen straight from systemd, ~5 s earlier than waiting for a login
 sudo tee /etc/systemd/system/carpi-screen.service >/dev/null <<UNIT
 [Unit]
