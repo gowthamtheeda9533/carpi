@@ -61,6 +61,8 @@ sudo tee /usr/local/bin/carpi-update >/dev/null <<'UPD'
 curl -fsSL https://raw.githubusercontent.com/gowthamtheeda9533/carpi/main/install.sh | bash
 UPD
 sudo chmod +x /usr/local/bin/carpi-update
+# stop the "Unlock Keyring" password popup in Chromium (the desktop logs in by itself)
+[ -d /etc/chromium.d ] && echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --password-store=basic"' | sudo tee /etc/chromium.d/90-carpi-no-keyring >/dev/null || true
 command -v raspi-config >/dev/null && sudo raspi-config nonint do_blanking 1 || true   # screen never goes to sleep
 
 say "5/5 Checking"
