@@ -6,10 +6,11 @@ USER="${USER:-$(whoami)}"
 G='\033[1;32m'; R='\033[1;31m'; N='\033[0m'
 say(){ echo -e "${G}==> $*${N}"; }
 if [ "$(id -u)" = 0 ]; then echo -e "${R}Run this as your normal user (no sudo in front).${N}"; exit 1; fi
-chmod +x "$APP/pi/"*.sh
+chmod +x "$APP/pi/"*.sh "$APP/native/dash.py"
 say "1/5 Installing what it needs (asks for your password once)"
 sudo apt-get update -qq
-sudo apt-get install -y python3-aiohttp python3-venv curl git
+sudo apt-get install -y python3-aiohttp python3-venv curl git python3-pygame python3-cairo python3-numpy
+mkdir -p "$HOME/.local/share/fonts" && ln -sfn "$APP/web/fonts" "$HOME/.local/share/fonts/carpi" && fc-cache >/dev/null 2>&1 || true
 command -v chromium >/dev/null || command -v chromium-browser >/dev/null || sudo apt-get install -y chromium
 
 say "2/5 Adding the OBD library for later (ok if this step warns)"

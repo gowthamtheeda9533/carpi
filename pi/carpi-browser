@@ -1,10 +1,14 @@
 #!/bin/bash
-# carpi-browser cog       use the light WebKit browser for the dash screen (faster start)
-# carpi-browser chromium  go back to Chromium
+# carpi-browser native    draw the dash screen directly, no browser (fastest start, default)
+# carpi-browser cog       use the light WebKit browser
+# carpi-browser chromium  use Chromium
 case "$1" in
+  native) rm -f "$HOME/carpi/.browser"; rm -f /tmp/carpi-dash-fails ;;
   cog) command -v cog >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y cog; }
        echo cog > "$HOME/carpi/.browser"; rm -f /tmp/carpi-cog-fails ;;
-  chromium) rm -f "$HOME/carpi/.browser" ;;
-  *) echo "Use: carpi-browser cog   or   carpi-browser chromium"; exit 1 ;;
+  chromium) echo chromium > "$HOME/carpi/.browser" ;;
+  *) echo "Use: carpi-browser native   or   carpi-browser cog   or   carpi-browser chromium"; exit 1 ;;
 esac
-echo "Dash screen browser set to: ${1}. Restarting..."; sleep 2; sudo reboot
+echo "Dash screen set to: ${1}."
+if [ -f "$HOME/carpi/.fastboot" ]; then exec bash "$HOME/carpi/fastboot.sh"; fi
+echo "Restarting..."; sleep 2; sudo reboot

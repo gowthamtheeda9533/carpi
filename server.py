@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 SETTINGS_FILE = HERE / "settings.json"
 # changes whenever any file changes, so open screens reload themselves after an update
-BUILD = str(int(max(p.stat().st_mtime for p in [HERE / "server.py", *WEB.glob("*.*")])))
+BUILD = str(int(max(p.stat().st_mtime for p in [HERE / "server.py", *WEB.glob("*.*"), *(HERE / "native").glob("*.py")])))
 DEFAULTS = {
     "source": "sim",          # "sim" = phone pedal, "obd" = real car
     "obd_port": "",           # empty = auto-detect the USB adapter
@@ -271,7 +271,7 @@ def main():
             f"Linux running -> CarPi server started: {f(a.server_start_uptime)}",
             f"Linux running -> screen program launched: {launch_text()}",
             f"Linux running -> dash screen showing cluster: {f(a.first_cluster_uptime)}",
-            f"Screen browser: {(HERE / '.browser').read_text().strip() if (HERE / '.browser').exists() else 'chromium'}",
+            f"Dash screen: {(HERE / '.browser').read_text().strip() if (HERE / '.browser').exists() else 'native (no browser)'}",
             f"Dash screen speed: {a.cluster_info.get('fps', '?')} fps possible, {a.cluster_info.get('drawn', '?')} fps drawn (measure while pressing the gas; when idle it only redraws when something moves)",
             "(add about 5-8 s for the Pi's own start before Linux)",
             "", "== screen start steps (seconds after Linux started) ==",
@@ -283,9 +283,10 @@ def main():
             "", "== boot device ==", await run_text("findmnt", "-n", "-o", "SOURCE", "/"),
             await run_text("cat", "/proc/cmdline"),
             "", "== EEPROM boot settings ==", await run_text("rpi-eeprom-config"),
-            "", "== dash screen service ==", await run_text("systemctl", "is-active", "carpi-screen.service"),
-            await run_text("journalctl", "-b", "-u", "carpi-screen", "-n", "25", "--no-pager", "-o", "short-monotonic"),
-            "", "== screen service wait chain ==", await run_text("systemd-analyze", "critical-chain", "carpi-screen.service"),
+            "", "== dash screen service ==",
+            "native: " + await run_text("systemctl", "is-active", "carpi-dash.service") + "   browser: " + await run_text("systemctl", "is-active", "carpi-screen.service"),
+            await run_text("journalctl", "-b", "-u", "carpi-dash", "-u", "carpi-screen", "-n", "25", "--no-pager", "-o", "short-monotonic"),
+            "", "== screen service wait chain ==", await run_text("systemd-analyze", "critical-chain", "carpi-dash.service"),
             await run_text("journalctl", "-b", "-u", "user@1000", "-n", "12", "--no-pager", "-o", "short-monotonic"),
             "", "== Pi firmware log (before Linux) ==",
             "\n".join((await run_text("sudo", "-n", "vclog", "--msg")).splitlines()[:60]),
