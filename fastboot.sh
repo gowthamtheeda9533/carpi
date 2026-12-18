@@ -14,15 +14,18 @@ say "2/5 Adding the fast launcher"
 chmod +x "$APP/pi/cage.sh" "$APP/pi/kiosk.sh"
 sudo systemctl restart carpi.service || true
 touch "$APP/.fastboot"
-if ! grep -q carpi-fastboot "$HOME/.bash_profile" 2>/dev/null; then
+[ "$(cat "$APP/.browser" 2>/dev/null)" = chromium-fallback ] && echo cog > "$APP/.browser"   # retry cog
+rm -f /tmp/carpi-cog-fails
+# login fallback: only if the dash-screen service isn't running
+[ -f "$HOME/.bash_profile" ] && sed -i '/# carpi-fastboot/,/^fi$/d' "$HOME/.bash_profile"
 [ -f "$HOME/.bash_profile" ] || echo '[ -f "$HOME/.profile" ] && . "$HOME/.profile"' > "$HOME/.bash_profile"
 cat >> "$HOME/.bash_profile" <<'PROF'
-# carpi-fastboot: open the cluster when the Pi logs in on the screen
-if [ -f "$HOME/carpi/.fastboot" ] && [ -z "$WAYLAND_DISPLAY$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then
+# carpi-fastboot: open the cluster on the screen if the dash-screen service didn't
+if [ -f "$HOME/carpi/.fastboot" ] && [ -z "$WAYLAND_DISPLAY$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && \
+   ! systemctl -q is-active carpi-screen.service; then
   exec "$HOME/carpi/pi/cage.sh"
 fi
 PROF
-fi
 
 say "3/5 Booting to the cluster instead of the desktop"
 sudo raspi-config nonint do_boot_behaviour B2     # console mode
@@ -32,8 +35,8 @@ sudo tee /etc/systemd/system/carpi-screen.service >/dev/null <<UNIT
 Description=CarPi dash screen (cluster, full screen)
 Wants=systemd-logind.service
 After=systemd-logind.service dbus.service
-Conflicts=getty@tty1.service
-After=getty@tty1.service
+Conflicts=getty@tty1.service autovt@tty1.service
+After=getty@tty1.service autovt@tty1.service
 ConditionPathExists=$APP/.fastboot
 [Service]
 User=$USER
@@ -47,7 +50,7 @@ StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty1
 UtmpMode=user
-Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_TYPE=wayland CARPI_SERVICE=1
 ExecStart=$APP/pi/cage.sh
 Restart=always
 RestartSec=1

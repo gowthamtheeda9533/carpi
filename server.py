@@ -44,11 +44,12 @@ def read_uptime():
         return None
 
 
-def launch_uptime():
+def launch_text():
     try:
-        return float(open("/tmp/carpi-launch-uptime").read().split()[0])
+        p = open("/tmp/carpi-launch-uptime").read().split()
+        return f"{float(p[0]):.1f} s (started by {p[1] if len(p) > 1 else 'login'})"
     except Exception:
-        return None
+        return "not yet"
 
 
 async def run_text(*cmd):
@@ -259,7 +260,7 @@ def main():
         parts = [
             "CarPi boot report",
             f"Linux running -> CarPi server started: {f(a.server_start_uptime)}",
-            f"Linux running -> screen program launched: {f(launch_uptime())}",
+            f"Linux running -> screen program launched: {launch_text()}",
             f"Linux running -> dash screen showing cluster: {f(a.first_cluster_uptime)}",
             f"Screen browser: {(HERE / '.browser').read_text().strip() if (HERE / '.browser').exists() else 'chromium'}",
             f"Dash screen speed: {a.cluster_info.get('fps', '?')} fps possible, {a.cluster_info.get('drawn', '?')} fps drawn (it only redraws when something moves)",
@@ -270,6 +271,8 @@ def main():
             "", "== boot device ==", await run_text("findmnt", "-n", "-o", "SOURCE", "/"),
             await run_text("cat", "/proc/cmdline"),
             "", "== EEPROM boot settings ==", await run_text("rpi-eeprom-config"),
+            "", "== dash screen service ==", await run_text("systemctl", "is-active", "carpi-screen.service"),
+            await run_text("journalctl", "-b", "-u", "carpi-screen", "-n", "15", "--no-pager", "-o", "short-monotonic"),
             "", "== fast boot ==", "on" if (HERE / ".fastboot").exists() else "off",
         ]
         return web.Response(text="\n".join(parts), headers={"Cache-Control": "no-store"})
