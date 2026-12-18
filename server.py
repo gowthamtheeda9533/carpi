@@ -287,6 +287,9 @@ def main():
             await run_text("journalctl", "-b", "-u", "carpi-screen", "-n", "25", "--no-pager", "-o", "short-monotonic"),
             "", "== screen service wait chain ==", await run_text("systemd-analyze", "critical-chain", "carpi-screen.service"),
             await run_text("journalctl", "-b", "-u", "user@1000", "-n", "12", "--no-pager", "-o", "short-monotonic"),
+            "", "== Pi firmware log (before Linux) ==",
+            "\n".join((await run_text("sudo", "-n", "vclog", "--msg")).splitlines()[:60]),
+            "", "== config.txt ==", await run_text("grep", "-v", "^#", "/boot/firmware/config.txt"),
             "", "== fast boot ==", "on" if (HERE / ".fastboot").exists() else "off",
         ]
         return web.Response(text="\n".join(parts), headers={"Cache-Control": "no-store"})
