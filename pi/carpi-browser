@@ -3,7 +3,7 @@
 # carpi-browser chromium  go back to Chromium
 case "$1" in
   cog) command -v cog >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y cog; }
-       echo cog > "$HOME/carpi/.browser" ;;
+       echo cog > "$HOME/carpi/.browser"; rm -f /tmp/carpi-cog-fails ;;
   chromium) rm -f "$HOME/carpi/.browser" ;;
   *) echo "Use: carpi-browser cog   or   carpi-browser chromium"; exit 1 ;;
 esac

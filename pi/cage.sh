@@ -5,6 +5,9 @@ echo "$(cut -d' ' -f1 /proc/uptime) ${CARPI_SERVICE:+service}${CARPI_SERVICE:-lo
 if [ "$(cat "$HOME/carpi/.browser" 2>/dev/null)" = cog ] && command -v cog >/dev/null; then
   # light WebKit browser: opens much faster than Chromium on a Pi 4
   T0=$SECONDS
+  # WebKit's sandbox (bubblewrap) refuses to start under the boot service; the page is
+  # our own local file talking only to this Pi, so run without it
+  export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
   cage -s -- cog -P wl "file://$HOME/carpi/pi/boot.html"
   # (3 quick failures in a row = cog doesn't work here: use Chromium from now on)
   if [ $((SECONDS - T0)) -lt 15 ]; then

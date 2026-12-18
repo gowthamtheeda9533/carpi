@@ -272,7 +272,7 @@ def main():
             await run_text("cat", "/proc/cmdline"),
             "", "== EEPROM boot settings ==", await run_text("rpi-eeprom-config"),
             "", "== dash screen service ==", await run_text("systemctl", "is-active", "carpi-screen.service"),
-            await run_text("journalctl", "-b", "-u", "carpi-screen", "-n", "15", "--no-pager", "-o", "short-monotonic"),
+            await run_text("journalctl", "-b", "-u", "carpi-screen", "-n", "25", "--no-pager", "-o", "short-monotonic"),
             "", "== fast boot ==", "on" if (HERE / ".fastboot").exists() else "off",
         ]
         return web.Response(text="\n".join(parts), headers={"Cache-Control": "no-store"})
